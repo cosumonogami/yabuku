@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="やぶく">
 <title>やぶく</title>
-<meta name="claude:search" content="2枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、画面の拡大、太さの調整、削る・足すの切り替え、影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
+<meta name="claude:search" content="2枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、画面の拡大、太さの調整、削る・足すの切り替え、破った跡と影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;background:#161616;color:#f4f2ee;font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif}
@@ -30,7 +30,10 @@ button:disabled{opacity:.35}
 .mode{display:flex;flex:none;padding:3px;border-radius:12px;background:#262626}
 .mode button{min-height:44px;min-width:62px;background:none;border-radius:9px;color:#b5b1aa}
 .mode button[aria-pressed=true]{background:#f4f2ee;color:#161616;font-weight:600}
-#shade{min-width:44px}
+#tear .tools{gap:10px}
+#tear .mode button{min-width:52px}
+#tear #rip,#tear #shade{min-width:44px}
+#tear #rip{margin-right:3px}
 #size{flex:1;min-width:0;height:44px;margin:0;accent-color:#f4f2ee}
 #dot{position:absolute;left:50%;top:50%;transform:translate(-50%,-50%);border-radius:50%;background:#fff6;border:2px solid #fff;box-shadow:0 0 0 1px #0008;opacity:0;transition:opacity .2s;pointer-events:none}
 #dot.on{opacity:1}
@@ -61,7 +64,7 @@ button:disabled{opacity:.35}
 </section>
 <section class="screen" id="tear">
   <div class="stage"><canvas id="cTear"></canvas><button class="whole">全体を見る</button><div id="dot"></div></div>
-  <div class="tools"><div class="mode"><button id="mCut" aria-pressed="true">削る</button><button id="mAdd" aria-pressed="false">足す</button></div><input type="range" id="size" min="4" max="45" value="17" aria-label="太さ"><div class="mode"><button id="shade" aria-pressed="false">影</button></div></div>
+  <div class="tools"><div class="mode"><button id="mCut" aria-pressed="true">削る</button><button id="mAdd" aria-pressed="false">足す</button></div><input type="range" id="size" min="4" max="45" value="17" aria-label="太さ"><div class="mode"><button id="rip" aria-pressed="true" aria-label="破った跡">跡</button><button id="shade" aria-pressed="false">影</button></div></div>
   <div class="bar"><button id="reAlign">合わせ直す</button><button id="undo" disabled>元に戻す</button><button class="main" id="save">画像を保存</button></div>
 </section>
 <div id="toast" role="status"></div>
@@ -235,7 +238,7 @@ function overlap() {
 }
 
 /* ---- 破る ---- */
-let T = null, adding = false, shadow = false;
+let T = null, adding = false, shadow = false, torn = true;
 const grid = Float32Array.from({ length: 65536 }, () => Math.random() * 2 - 1);
 function noise(x, y) {                  // なめらかなでこぼこ -1..1
   const i = Math.floor(x), j = Math.floor(y), f = x - i, g = y - j;
@@ -280,8 +283,8 @@ function punch([x, y], r, add) {
     for (let i = 0; i < n; i++) {
       const c = Math.cos(i / n * 2 * Math.PI), s = Math.sin(i / n * 2 * Math.PI);
       const ex = (x + c * r) / r, ey = (y + s * r) / r;   // 場所で決まるので、続けてなぞっても縁が揃う
-      let q = r * (1 + .3 * noise(ex * .9, ey * .9) + .1 * noise(ex * 3.1, ey * 3.1) + .035 * noise(ex * 11, ey * 11) + .03 * noise(ex * 27, ey * 27));
-      if (add ? !k : k) q += r * Math.max(.035, .2 + .17 * (s * .8 - c * .6) + .26 * noise(ex * .8 + 90, ey * .8) + .05 * noise(ex * 8 + 40, ey * 8));   // 白い縁は片側に広く出す
+      let q = !torn ? r : r * (1 + .3 * noise(ex * .9, ey * .9) + .1 * noise(ex * 3.1, ey * 3.1) + .035 * noise(ex * 11, ey * 11) + .03 * noise(ex * 27, ey * 27));
+      if (torn && (add ? !k : k)) q += r * Math.max(.035, .2 + .17 * (s * .8 - c * .6) + .26 * noise(ex * .8 + 90, ey * .8) + .05 * noise(ex * 8 + 40, ey * 8));   // 白い縁は片側に広く出す
       g.lineTo(x + c * q, y + s * q);
     }
     g.fill();
@@ -296,8 +299,8 @@ function paint(x0, y0, x1, y1) {
   g.drawImage(T.base, ...i, ...i);
   g.save();
   if (shadow) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 7 * T.u; g.shadowOffsetY = 2.5 * T.u; }
-  g.drawImage(T.paper, ...o, ...o); g.restore();
-  g.drawImage(T.top, ...i, ...i);
+  g.drawImage(torn ? T.paper : T.top, ...o, ...o); g.restore();   // 跡なしなら白い紙は出さない
+  if (torn) g.drawImage(T.top, ...i, ...i);
   g.restore();
 }
 {
@@ -349,12 +352,14 @@ $('mCut').onclick = $('mAdd').onclick = e => {
   adding = e.currentTarget.id === 'mAdd';
   $('mCut').setAttribute('aria-pressed', !adding); $('mAdd').setAttribute('aria-pressed', adding);
 };
-function setShadow(on) { shadow = on; $('shade').setAttribute('aria-pressed', on); }
-try { setShadow(localStorage.getItem('shadow') === '1'); } catch {}
-$('shade').onclick = () => {
-  setShadow(!shadow); paint(0, 0, T.w, T.h);
-  try { localStorage.setItem('shadow', shadow ? '1' : '0'); } catch {}
-};
+function setLook(rip, shade) {
+  torn = rip; shadow = shade;
+  $('rip').setAttribute('aria-pressed', rip); $('shade').setAttribute('aria-pressed', shade);
+  try { localStorage.setItem('torn', rip ? '1' : '0'); localStorage.setItem('shadow', shade ? '1' : '0'); } catch {}
+}
+try { setLook(localStorage.getItem('torn') !== '0', localStorage.getItem('shadow') === '1'); } catch {}
+$('rip').onclick = () => { setLook(!torn, shadow); rebuild(); };
+$('shade').onclick = () => { setLook(torn, !shadow); paint(0, 0, T.w, T.h); };
 $('size').addEventListener('input', e => {      // 動かしている間だけ、太さを丸で見せる
   const d = $('dot'); d.style.width = d.style.height = e.target.value * 2 + 'px'; d.classList.add('on');
   clearTimeout(d.t); d.t = setTimeout(() => d.classList.remove('on'), 700);
