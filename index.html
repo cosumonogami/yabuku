@@ -5,10 +5,10 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="やぶく">
 <title>やぶく</title>
-<meta name="claude:search" content="2枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、太さの調整、削る・足すの切り替え、影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
+<meta name="claude:search" content="2枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、画面の拡大、太さの調整、削る・足すの切り替え、影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
-html,body{margin:0;height:100%;overflow:hidden;background:#161616;color:#f4f2ee;font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif}
+html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;background:#161616;color:#f4f2ee;font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif}
 .screen{position:fixed;inset:0;display:none;flex-direction:column;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);gap:12px}
 .screen.on{display:flex}
 .slots{flex:1;min-height:0;display:flex;flex-direction:column;gap:12px}
@@ -17,9 +17,11 @@ html,body{margin:0;height:100%;overflow:hidden;background:#161616;color:#f4f2ee;
 .slot small{display:block;color:#b5b1aa}
 .slot.has span{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:99px;background:#000a;font-size:13px}
 .slot.has small{display:none}
-.stage{flex:1;min-height:0;position:relative}
-.stage canvas{position:absolute;touch-action:none}
-.hint{text-align:center;color:#b5b1aa;font-size:14px}
+.stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}
+.stage canvas{position:absolute;left:0;top:0;transform-origin:0 0}
+.whole{display:none;position:absolute;right:8px;top:8px;min-height:44px;padding:0 14px;background:#000b}
+.zoomed .whole{display:block}
+.hint{flex:1;line-height:1.4;color:#b5b1aa;font-size:14px}
 .bar{display:flex;gap:10px}
 button{flex:1 1 auto;min-height:50px;padding:0 10px;white-space:nowrap;border:0;border-radius:12px;background:#333;color:inherit;font:inherit}
 button.main{background:#f4f2ee;color:#161616;font-weight:600}
@@ -53,12 +55,12 @@ button:disabled{opacity:.35}
   <div class="bar"><button class="main" id="toAlign" disabled>重ねる</button></div>
 </section>
 <section class="screen" id="align">
-  <div class="stage"><canvas id="cAlign"></canvas></div>
-  <div class="hint">1本指で動かす・2本指で大きさと傾き</div>
+  <div class="stage"><canvas id="cAlign"></canvas><button class="whole">全体を見る</button></div>
+  <div class="tools"><div class="mode"><button id="mFit" aria-pressed="true">合わせる</button><button id="mZoom" aria-pressed="false">拡大</button></div><div class="hint" id="hint"></div></div>
   <div class="bar"><button id="toPick">選び直す</button><button id="keep">セットで保存</button><button class="main" id="toTear">決定</button></div>
 </section>
 <section class="screen" id="tear">
-  <div class="stage"><canvas id="cTear"></canvas><div id="dot"></div></div>
+  <div class="stage"><canvas id="cTear"></canvas><button class="whole">全体を見る</button><div id="dot"></div></div>
   <div class="tools"><div class="mode"><button id="mCut" aria-pressed="true">削る</button><button id="mAdd" aria-pressed="false">足す</button></div><input type="range" id="size" min="4" max="45" value="17" aria-label="太さ"><div class="mode"><button id="shade" aria-pressed="false">影</button></div></div>
   <div class="bar"><button id="reAlign">合わせ直す</button><button id="undo" disabled>元に戻す</button><button class="main" id="save">画像を保存</button></div>
 </section>
@@ -130,7 +132,7 @@ function openAlign() {
     const s = Math.max(b.width / t.width, b.height / t.height);
     A = { a: [s, 0], b: [(b.width - t.width * s) / 2, (b.height - t.height * s) / 2] };
   }
-  drawAlign(); show('align');
+  setFinger(false); drawAlign(); show('align');
 }
 function putTop(g) { g.transform(A.a[0], A.a[1], -A.a[1], A.a[0], A.b[0], A.b[1]); g.drawImage(pic.Top, 0, 0); }
 function drawAlign() {
@@ -141,25 +143,73 @@ function drawAlign() {
 const at = (c, e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
 let queued = false;
 const soon = f => { if (!queued) { queued = true; requestAnimationFrame(() => { queued = false; f(); }); } };
+let zooming = false;                    // 合わせる画面で、指が動かすのは写真か、画面か
+function setFinger(z) {
+  zooming = z; $('mFit').setAttribute('aria-pressed', !z); $('mZoom').setAttribute('aria-pressed', z);
+  $('hint').innerHTML = z ? '2本指で拡大<br>1本指で見る場所を動かす' : '1本指で上の写真を動かす<br>2本指で大きさと傾き';
+}
+$('mFit').onclick = () => setFinger(false);
+$('mZoom').onclick = () => setFinger(true);
+setFinger(false);
 {
-  const c = $('cAlign'), pts = new Map();
-  c.addEventListener('pointerdown', e => { c.setPointerCapture(e.pointerId); if (pts.size < 2) pts.set(e.pointerId, at(c, e)); });
-  c.addEventListener('pointermove', e => {
+  const c = $('cAlign'), st = c.parentElement, pts = new Map();
+  st.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || pts.size > 1) return;
+    st.setPointerCapture(e.pointerId); pts.set(e.pointerId, e);
+  });
+  st.addEventListener('pointermove', e => {
     if (!pts.has(e.pointerId)) return;
-    const p = pts.get(e.pointerId), q = at(c, e);
-    const other = [...pts].find(([id]) => id !== e.pointerId);
+    const old = pts.get(e.pointerId), other = [...pts].find(([id]) => id !== e.pointerId)?.[1];
+    pts.set(e.pointerId, e);
+    if (zooming) return moveView(st, old, e, other);
+    const p = at(c, old), q = at(c, e);
     if (!other) A.b = add(A.b, sub(q, p));
     else {
-      const o = other[1], v = sub(p, o), w = sub(q, o);
+      const o = at(c, other), v = sub(p, o), w = sub(q, o);
       if (Math.hypot(...v) > 1 && Math.hypot(...w) > 1) {
         const r = div(w, v), a = mul(r, A.a), s = Math.hypot(...a) * pic.Top.width / c.width;
         if (s > .1 && s < 20) { A.b = add(mul(r, sub(A.b, o)), o); A.a = a; }
       }
     }
-    pts.set(e.pointerId, q); soon(drawAlign);
+    soon(drawAlign);
   });
-  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => pts.delete(e.pointerId));
+  for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, e => pts.delete(e.pointerId));
 }
+
+/* ---- 画面の拡大。canvas を transform で動かすだけで、絵は変えない ---- */
+const view = { z: 1, x: 0, y: 0 };
+function setView(st, z, x, y) {
+  const c = st.querySelector('canvas'), W = st.clientWidth, H = st.clientHeight;
+  const w = parseFloat(c.style.width) * z, h = parseFloat(c.style.height) * z;
+  const keep = (v, size, room) => size <= room ? (room - size) / 2 : Math.min(0, Math.max(room - size, v));
+  Object.assign(view, { z, x: keep(x, w, W), y: keep(y, h, H) });
+  c.style.transform = `translate(${view.x}px,${view.y}px) scale(${z})`;
+  st.classList.toggle('zoomed', z > 1.01);
+}
+/* 1本の指が old から now へ動いた。other はもう1本の指（あれば） */
+function moveView(st, old, now, other) {
+  const R = st.getBoundingClientRect(), pt = e => [e.clientX - R.left, e.clientY - R.top];
+  const p = pt(old), q = pt(now), o = other && pt(other);
+  let k = 1, m = p, n = q;
+  if (o) {
+    k = Math.hypot(...sub(q, o)) / Math.max(1, Math.hypot(...sub(p, o)));
+    m = [(p[0] + o[0]) / 2, (p[1] + o[1]) / 2]; n = [(q[0] + o[0]) / 2, (q[1] + o[1]) / 2];
+  }
+  zoomAt(st, k, m, n);
+}
+function zoomAt(st, k, m, n) {
+  const z = Math.min(8, Math.max(1, view.z * k)), f = z / view.z;
+  setView(st, z, n[0] - f * (m[0] - view.x), n[1] - f * (m[1] - view.y));
+}
+for (const st of document.querySelectorAll('.stage')) {
+  st.querySelector('.whole').onclick = () => setView(st, 1, 0, 0);
+  st.addEventListener('wheel', e => {     // パソコンではホイールで拡大
+    e.preventDefault();
+    const R = st.getBoundingClientRect(), m = [e.clientX - R.left, e.clientY - R.top];
+    zoomAt(st, Math.exp(-e.deltaY * .003), m, m);
+  }, { passive: false });
+}
+document.addEventListener('gesturestart', e => e.preventDefault());
 
 /* 2枚が重なっている所に入る、いちばん大きい四角 */
 function overlap() {
@@ -251,23 +301,47 @@ function paint(x0, y0, x1, y1) {
   g.restore();
 }
 {
-  const c = $('cTear'); let id = null, last = null, s = null;
+  const c = $('cTear'), st = c.parentElement, pts = new Map();
+  let s = null, last = null, first = null, zoom = false;
+  const mark = (a, b) => {
+    const e = s.r * 1.9, x0 = Math.min(a[0], b[0]) - e, y0 = Math.min(a[1], b[1]) - e, x1 = Math.max(a[0], b[0]) + e, y1 = Math.max(a[1], b[1]) + e;
+    if (x1 > 0 && y1 > 0 && x0 < T.w && y0 < T.h) s.hit = true;
+    paint(x0, y0, x1, y1);
+  };
+  const start = () => {                 // 太さは画面の上での太さ。拡大していれば、絵の上では細くなる
+    last = at(c, first); s = { r: $('size').value * T.u / view.z, add: adding, pts: [last], t: performance.now() };
+    T.strokes.push(s); punch(last, s.r, s.add); mark(last, last);
+  };
   const step = q => {
     const d = sub(q, last), L = Math.hypot(...d), n = Math.floor(L / (s.r * .18));
-    for (let i = 1; i <= n; i++) { const p = [last[0] + d[0] * i / n, last[1] + d[1] * i / n]; s.pts.push(p); punch(p, s.r, s.add); }
     if (!n) return;
-    const e = s.r * 1.9;
-    paint(Math.min(q[0], last[0]) - e, Math.min(q[1], last[1]) - e, Math.max(q[0], last[0]) + e, Math.max(q[1], last[1]) + e);
-    last = q;
+    for (let i = 1; i <= n; i++) { const p = [last[0] + d[0] * i / n, last[1] + d[1] * i / n]; s.pts.push(p); punch(p, s.r, s.add); }
+    mark(last, q); last = q;
   };
-  c.addEventListener('pointerdown', e => {
-    if (id !== null) return;
-    id = e.pointerId; c.setPointerCapture(id);
-    last = at(c, e); s = { r: $('size').value * T.u, add: adding, pts: [last] }; T.strokes.push(s); $('undo').disabled = false;
-    punch(last, s.r, s.add); const k = s.r * 1.9; paint(last[0] - k, last[1] - k, last[0] + k, last[1] + k);
+  const finish = () => {
+    if (s && !s.hit) T.strokes.pop();   // 写真の外だけをなぞった
+    s = first = null; $('undo').disabled = !T.strokes.length;
+  };
+  st.addEventListener('pointerdown', e => {
+    if (e.target.closest('button') || pts.size > 1) return;
+    st.setPointerCapture(e.pointerId); pts.set(e.pointerId, e);
+    if (pts.size === 1) { first = e; zoom = false; return; }
+    zoom = true;                        // 2本目が来たら拡大。置いた直後の跡は残さない
+    if (s && performance.now() - s.t < 200) { T.strokes.pop(); s = null; rebuild(); }
+    finish();
   });
-  c.addEventListener('pointermove', e => { if (e.pointerId === id) step(at(c, e)); });
-  for (const n of ['pointerup', 'pointercancel']) c.addEventListener(n, e => { if (e.pointerId === id) id = null; });
+  st.addEventListener('pointermove', e => {
+    if (!pts.has(e.pointerId)) return;
+    const old = pts.get(e.pointerId); pts.set(e.pointerId, e);
+    if (zoom) { if (pts.size === 2) moveView(st, old, e, [...pts].find(([id]) => id !== e.pointerId)[1]); return; }
+    if (!s) { if (Math.hypot(e.clientX - first.clientX, e.clientY - first.clientY) < 4) return; start(); }
+    step(at(c, e));
+  });
+  for (const n of ['pointerup', 'pointercancel']) st.addEventListener(n, e => {
+    if (!pts.delete(e.pointerId) || zoom) return;
+    if (!s && n === 'pointerup') start();   // 軽く触れただけ
+    finish();
+  });
 }
 
 /* ---- 太さと、削る・足す ---- */
@@ -372,8 +446,8 @@ listSets().catch(() => {});
 function layout() {
   for (const c of document.querySelectorAll('.screen.on .stage canvas')) {
     const p = c.parentElement, s = Math.min(p.clientWidth / c.width, p.clientHeight / c.height);
-    const w = c.width * s, h = c.height * s;
-    Object.assign(c.style, { width: w + 'px', height: h + 'px', left: (p.clientWidth - w) / 2 + 'px', top: (p.clientHeight - h) / 2 + 'px' });
+    c.style.width = c.width * s + 'px'; c.style.height = c.height * s + 'px';
+    setView(p, 1, 0, 0);
   }
 }
 addEventListener('resize', layout);
