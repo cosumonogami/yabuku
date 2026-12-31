@@ -39,23 +39,30 @@ button:disabled{opacity:.35}
 #dot.on{opacity:1}
 #toast{position:fixed;left:50%;top:45%;transform:translate(-50%,-50%);padding:12px 20px;border-radius:12px;background:#000d;opacity:0;transition:opacity .2s;pointer-events:none;width:max-content;max-width:85%;text-align:center}
 #toast.on{opacity:1}
-#sets{display:flex;gap:10px;overflow-x:auto;flex:none;-webkit-overflow-scrolling:touch}
-#sets:empty{display:none}
-.set{position:relative;flex:none}
+#sets{flex:1;min-height:0;overflow-y:auto;-webkit-overflow-scrolling:touch;display:grid;grid-template-columns:repeat(auto-fill,minmax(104px,1fr));gap:10px;align-content:start}
+.set{position:relative}
 .set button{display:block}
-.set .open{width:84px;height:112px;padding:0;border-radius:10px;background:#262626 center/cover}
+.set .open{width:100%;aspect-ratio:3/4;padding:0;border-radius:10px;background:#262626 center/cover}
+.top{display:flex;gap:8px}
+.top button{flex:none;min-height:44px;min-width:48px}
+.top #undo{margin-left:auto}
+.top svg{display:block;margin:auto;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+[hidden]{display:none!important}
 .set .del{position:absolute;right:0;top:0;min-width:44px;min-height:44px;padding:0;background:none;display:flex;justify-content:flex-end;align-items:flex-start}
 .set .del i{font:14px/24px -apple-system,sans-serif;min-width:24px;margin:4px;padding:0 6px;border-radius:12px;background:#000b}
 .set .del.sure i{background:#d23c2e}
 @media(orientation:landscape){.slots{flex-direction:row}}
 </style></head><body>
-<section class="screen on" id="pick">
+<section class="screen" id="home">
+  <div id="sets" aria-label="保存したセット"></div>
+  <div class="bar"><button class="main" id="fresh">新しく作る</button></div>
+</section>
+<section class="screen" id="pick">
   <div class="slots">
     <label class="slot" id="slotTop"><span>上の写真<small>破るほう</small></span><input type="file" accept="image/*" id="fTop" aria-label="上の写真を選ぶ"></label>
     <label class="slot" id="slotBottom"><span>下の写真<small>出てくるほう</small></span><input type="file" accept="image/*" id="fBottom" aria-label="下の写真を選ぶ"></label>
   </div>
-  <div id="sets" aria-label="保存したセット"></div>
-  <div class="bar"><button class="main" id="toAlign" disabled>重ねる</button></div>
+  <div class="bar"><button class="toHome" hidden>一覧</button><button class="main" id="toAlign" disabled>重ねる</button></div>
 </section>
 <section class="screen" id="align">
   <div class="stage"><canvas id="cAlign"></canvas><button class="whole">全体を見る</button></div>
@@ -63,9 +70,10 @@ button:disabled{opacity:.35}
   <div class="bar"><button id="toPick">選び直す</button><button id="keep">セットで保存</button><button class="main" id="toTear">決定</button></div>
 </section>
 <section class="screen" id="tear">
+  <div class="top"><button class="toHome" hidden>一覧</button><button id="undo" aria-label="一つ戻す" disabled><svg viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button><button id="redo" aria-label="一つ進む" disabled><svg viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/></svg></button><button id="reset" disabled>最初に戻す</button></div>
   <div class="stage"><canvas id="cTear"></canvas><button class="whole">全体を見る</button><div id="dot"></div></div>
   <div class="tools"><div class="mode"><button id="mCut" aria-pressed="true">削る</button><button id="mAdd" aria-pressed="false">足す</button></div><input type="range" id="size" min="4" max="45" value="17" aria-label="太さ"><div class="mode"><button id="rip" aria-pressed="true" aria-label="破った跡">跡</button><button id="shade" aria-pressed="false">影</button></div></div>
-  <div class="bar"><button id="reAlign">合わせ直す</button><button id="undo" disabled>元に戻す</button><button class="main" id="save">画像を保存</button></div>
+  <div class="bar"><button id="reAlign">合わせ直す</button><button class="main" id="save">画像を保存</button></div>
 </section>
 <div id="toast" role="status"></div>
 <script>
@@ -257,12 +265,12 @@ function openTear() {
   for (let i = 0; i < 65536; i++) { const v = 243 + grid[i] * 9; d.data.set([v, v - 1, v - 5, 255], i * 4); }
   tg.putImageData(d, 0, 0);
   g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, w, h);
-  T = { w, h, base, top0: top, paper0: paper, top: mk(w, h), paper: mk(w, h), strokes: [], u: 1,
+  T = { w, h, base, top0: top, paper0: paper, top: mk(w, h), paper: mk(w, h), strokes: [], hist: [[]], at: 0, live: false, u: 1,
     fill: [paper.getContext('2d').createPattern(paper, 'no-repeat'), top.getContext('2d').createPattern(top, 'no-repeat')] };
   $('cTear').width = w; $('cTear').height = h;
   show('tear');
   T.u = w / $('cTear').getBoundingClientRect().width;   // 画面の1ptが何pxか
-  rebuild();
+  go(0);
 }
 function rebuild() {
   for (const k of ['top', 'paper']) {
@@ -270,8 +278,16 @@ function rebuild() {
     g.globalCompositeOperation = 'copy'; g.drawImage(T[k + '0'], 0, 0);
   }
   for (const s of T.strokes) for (const p of s.pts) punch(p, s.r, s.add);
-  $('undo').disabled = !T.strokes.length;
   paint(0, 0, T.w, T.h);
+}
+/* 履歴。hist は「その時点の跡の一覧」の並び、at は今の場所。最初に戻すのも1手なので、一つ戻せば取り消せる */
+function commit(strokes) {
+  T.hist.length = T.at + 1; T.hist.push(strokes); go(T.at + 1, false);
+}
+function go(n, redraw = true) {
+  T.at = n; T.strokes = T.hist[n];
+  if (redraw) rebuild();
+  $('undo').disabled = !n; $('redo').disabled = n === T.hist.length - 1; $('reset').disabled = !T.strokes.length;
 }
 /* add が true なら、破る代わりに元の紙を戻す */
 function punch([x, y], r, add) {
@@ -313,7 +329,7 @@ function paint(x0, y0, x1, y1) {
   };
   const start = () => {                 // 太さは画面の上での太さ。拡大していれば、絵の上では細くなる
     last = at(c, first); s = { r: $('size').value * T.u / view.z, add: adding, pts: [last], t: performance.now() };
-    T.strokes.push(s); punch(last, s.r, s.add); mark(last, last);
+    T.strokes = [...T.strokes, s]; T.live = true; punch(last, s.r, s.add); mark(last, last);
   };
   const step = q => {
     const d = sub(q, last), L = Math.hypot(...d), n = Math.floor(L / (s.r * .18));
@@ -322,15 +338,15 @@ function paint(x0, y0, x1, y1) {
     mark(last, q); last = q;
   };
   const finish = () => {
-    if (s && !s.hit) T.strokes.pop();   // 写真の外だけをなぞった
-    s = first = null; $('undo').disabled = !T.strokes.length;
+    if (s) { if (s.hit) commit(T.strokes); else T.strokes = T.hist[T.at]; }   // 写真の外だけなら数えない
+    s = first = null; T.live = false;
   };
   st.addEventListener('pointerdown', e => {
     if (e.target.closest('button') || pts.size > 1) return;
     st.setPointerCapture(e.pointerId); pts.set(e.pointerId, e);
     if (pts.size === 1) { first = e; zoom = false; return; }
     zoom = true;                        // 2本目が来たら拡大。置いた直後の跡は残さない
-    if (s && performance.now() - s.t < 200) { T.strokes.pop(); s = null; rebuild(); }
+    if (s && performance.now() - s.t < 200) { T.strokes = T.hist[T.at]; s = null; rebuild(); }
     finish();
   });
   st.addEventListener('pointermove', e => {
@@ -428,6 +444,8 @@ async function openSet(id) {
 }
 async function listSets() {
   const all = await store('readonly', s => s.getAll());
+  for (const b of document.querySelectorAll('.toHome')) b.hidden = !all.length;
+  if (!all.length && $('home').classList.contains('on')) fresh();
   $('sets').replaceChildren(...all.reverse().map((one, i) => {
     const d = document.createElement('div'), o = document.createElement('button'), x = document.createElement('button'), m = document.createElement('i');
     d.className = 'set'; o.className = 'open'; x.className = 'del'; m.textContent = '×'; x.append(m);
@@ -446,7 +464,14 @@ async function listSets() {
     d.append(o, x); return d;
   }));
 }
-listSets().catch(() => {});
+/* 何も選んでいない所から始める */
+function fresh() {
+  pic.Top = pic.Bottom = A = setId = null;
+  for (const k of ['Top', 'Bottom']) { $('slot' + k).style.backgroundImage = ''; $('slot' + k).classList.remove('has'); }
+  $('toAlign').disabled = true; show('pick');
+}
+$('fresh').onclick = fresh;
+for (const b of document.querySelectorAll('.toHome')) b.onclick = () => show('home');
 
 function layout() {
   for (const c of document.querySelectorAll('.screen.on .stage canvas')) {
@@ -460,8 +485,12 @@ $('toAlign').onclick = openAlign;
 $('toPick').onclick = () => show('pick');
 $('toTear').onclick = openTear;
 $('reAlign').onclick = openAlign;
-$('undo').onclick = () => { T.strokes.pop(); rebuild(); };
+$('undo').onclick = () => { if (!T.live) go(T.at - 1); };
+$('redo').onclick = () => { if (!T.live) go(T.at + 1); };
+$('reset').onclick = () => { if (!T.live) { commit([]); rebuild(); } };
 $('save').onclick = save;
 $('keep').onclick = keep;
+/* 保存したセットがあれば一覧から、なければ写真を選ぶ所から */
+listSets().then(() => show($('sets').children.length ? 'home' : 'pick'), () => show('pick'));
 </script>
 </body></html>
