@@ -50,9 +50,8 @@ button:disabled{opacity:.35}
 [hidden]{display:none!important}
 .set .del{position:absolute;right:0;top:0;min-width:44px;min-height:44px;padding:0;background:none;display:flex;justify-content:flex-end;align-items:flex-start}
 .set .del i{font:14px/24px -apple-system,sans-serif;min-width:24px;margin:4px;padding:0 6px;border-radius:12px;background:#000b}
-#cover{padding:0;background:#b3262a}
-#cover canvas{position:absolute;inset:0;width:100%;height:100%}
-#cover button{position:absolute;inset:0;width:100%;background:none;border-radius:0;font:600 56px/1 Georgia,"Times New Roman",serif;letter-spacing:.02em}
+#cover{padding:0;background:#080c18}
+#cover button{position:absolute;inset:0;width:100%;background:none;border-radius:0;color:#e6e8ef;font-size:22px;font-weight:300;letter-spacing:.14em}
 #ask{width:min(300px,86vw);padding:20px;border:0;border-radius:16px;background:#262626;color:inherit;text-align:center}
 #ask::backdrop{background:#000a}
 #ask img{width:96px;border-radius:10px}
@@ -61,7 +60,7 @@ button:disabled{opacity:.35}
 #ask .kill{background:#d23c2e}
 @media(orientation:landscape){.slots{flex-direction:row}}
 </style></head><body>
-<section class="screen on" id="cover"><canvas id="cCover"></canvas><button id="open">Open</button></section>
+<section class="screen on" id="cover"><button id="open">Open</button></section>
 <section class="screen" id="home">
   <div id="sets" aria-label="保存したセット"></div>
   <div class="bar"><button class="main" id="fresh">新しく作る</button></div>
@@ -482,25 +481,6 @@ function askRemove(one) {
   $('ask').showModal(); $('askNo').focus();
 }
 
-/* 表紙。まん中が破れた紙。破れ方は開くたびに変わる */
-function drawCover() {
-  const c = $('cCover'), k = Math.min(3, devicePixelRatio || 1), W = innerWidth, H = innerHeight, g = c.getContext('2d');
-  c.width = W * k; c.height = H * k; g.scale(k, k);
-  const edge = (up, rim) => {
-    const pts = [], s = up ? -1 : 1;
-    for (let x = -4; x <= W + 4; x += 1.5) {
-      let y = H / 2 + s * 62 - (x - W / 2) * .07 + 16 * noise(x / 70, up ? 3 : 40) + 4 * noise(x / 15, up ? 9 : 50) + 1.6 * noise(x / 3.5, up ? 20 : 60);
-      if (rim) y += s * Math.max(2, 9 + 9 * noise(x / 45, up ? 70 : 90) + 2 * noise(x / 6, up ? 80 : 99));
-      pts.push([x, y]);
-    }
-    return pts;
-  };
-  for (const [rim, color] of [[true, '#f6f4ef'], [false, '#161616']]) {
-    g.beginPath(); for (const p of [...edge(true, rim), ...edge(false, rim).reverse()]) g.lineTo(...p);
-    g.fillStyle = color; g.fill();
-  }
-}
-
 /* 何も選んでいない所から始める */
 function fresh() {
   pic.Top = pic.Bottom = A = setId = null;
@@ -511,7 +491,6 @@ $('fresh').onclick = fresh;
 for (const b of document.querySelectorAll('.toHome')) b.onclick = () => show('home');
 
 function layout() {
-  if ($('cover').classList.contains('on')) drawCover();
   for (const c of document.querySelectorAll('.screen.on .stage canvas')) {
     const p = c.parentElement, s = Math.min(p.clientWidth / c.width, p.clientHeight / c.height);
     c.style.width = c.width * s + 'px'; c.style.height = c.height * s + 'px';
@@ -531,6 +510,5 @@ $('keep').onclick = keep;
 /* 表紙から、保存したセットがあれば一覧へ、なければ写真を選ぶ所へ */
 const ready = listSets().catch(() => {});
 $('open').onclick = async () => { await ready; show($('sets').children.length ? 'home' : 'pick'); };
-drawCover();
 </script>
 </body></html>
