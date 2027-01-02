@@ -5,7 +5,7 @@
 <meta name="apple-mobile-web-app-capable" content="yes">
 <meta name="apple-mobile-web-app-title" content="やぶく">
 <title>やぶく</title>
-<meta name="claude:search" content="2枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、画面の拡大、太さの調整、削る・足すの切り替え、破った跡と影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
+<meta name="claude:search" content="2枚か3枚の写真を重ねて、指でなぞった所だけ上の写真を紙のように破り、下の写真を見せるスマホ向けの画面。位置合わせ、画面の拡大、太さの調整、削る・足すの切り替え、破った跡と影の有無、セットの保存、画像の保存ができる。黒い背景のシンプルな画面。">
 <style>
 *{box-sizing:border-box;-webkit-tap-highlight-color:transparent;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
 html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;background:#161616;color:#f4f2ee;font:16px/1.5 -apple-system,"Hiragino Sans",sans-serif}
@@ -17,6 +17,16 @@ html,body{margin:0;height:100%;overflow:hidden;touch-action:manipulation;backgro
 .slot small{display:block;color:#b5b1aa}
 .slot.has span{position:absolute;left:10px;top:10px;padding:3px 10px;border-radius:99px;background:#000a;font-size:13px}
 .slot.has small{display:none}
+.slot .off{position:absolute;right:0;top:0;min-width:44px;min-height:44px;background:none}
+.slot .off{display:none}
+.slot.has .off{display:block}
+.dots{display:flex;flex:none}
+.dots button{flex:none;width:44px;min-height:44px;padding:0;background:none}
+.dots i{display:block;width:11px;height:11px;margin:auto;border:1.5px solid #b5b1aa;border-radius:50%}
+.dots [aria-pressed=true] i{background:#f4f2ee;border-color:#f4f2ee}
+.nudge{display:flex;gap:10px}
+.nudge>button{min-height:44px;min-width:0;padding:0;touch-action:none}
+#tear .bar button{padding:0 6px}
 .stage{flex:1;min-height:0;position:relative;overflow:hidden;touch-action:none}
 .stage canvas{position:absolute;left:0;top:0;transform-origin:0 0}
 .whole{display:none;position:absolute;right:8px;top:8px;min-height:44px;padding:0 14px;background:#000b}
@@ -46,7 +56,7 @@ button:disabled{opacity:.35}
 .top{display:flex;gap:8px}
 .top button{flex:none;min-height:44px;min-width:48px}
 .top #undo{margin-left:auto}
-.top svg{display:block;margin:auto;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+.top svg,.nudge svg{display:block;margin:auto;width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
 [hidden]{display:none!important}
 .set .del{position:absolute;right:0;top:0;min-width:44px;min-height:44px;padding:0;background:none;display:flex;justify-content:flex-end;align-items:flex-start}
 .set .del i{font:14px/24px -apple-system,sans-serif;min-width:24px;margin:4px;padding:0 6px;border-radius:12px;background:#000b}
@@ -68,6 +78,7 @@ button:disabled{opacity:.35}
 <section class="screen" id="pick">
   <div class="slots">
     <label class="slot" id="slotTop"><span>上の写真<small>破るほう</small></span><input type="file" accept="image/*" id="fTop" aria-label="上の写真を選ぶ"></label>
+    <label class="slot" id="slotMid"><span>真ん中の写真<small>3枚重ねるときだけ</small></span><input type="file" accept="image/*" id="fMid" aria-label="真ん中の写真を選ぶ"><button class="off" id="offMid" aria-label="真ん中の写真を外す">×</button></label>
     <label class="slot" id="slotBottom"><span>下の写真<small>出てくるほう</small></span><input type="file" accept="image/*" id="fBottom" aria-label="下の写真を選ぶ"></label>
   </div>
   <div class="bar"><button class="toHome" hidden>一覧</button><button class="main" id="toAlign" disabled>重ねる</button></div>
@@ -75,13 +86,14 @@ button:disabled{opacity:.35}
 <section class="screen" id="align">
   <div class="stage"><canvas id="cAlign"></canvas><button class="whole">全体を見る</button></div>
   <div class="tools"><div class="mode"><button id="mFit" aria-pressed="true">合わせる</button><button id="mZoom" aria-pressed="false">拡大</button></div><div class="hint" id="hint"></div></div>
+  <div class="nudge"><button data-turn="-1" aria-label="少し左に回す"><svg viewBox="0 0 24 24"><path d="M4 4v5h5M4.6 9A8 8 0 1 1 4 13"/></svg></button><button data-turn="1" aria-label="少し右に回す"><svg viewBox="0 0 24 24"><path d="M20 4v5h-5M19.4 9A8 8 0 1 0 20 13"/></svg></button><div class="dots" role="group" aria-label="動かす写真" hidden><button data-k="Top" aria-label="上の写真"><i></i></button><button data-k="Mid" aria-label="真ん中の写真"><i></i></button></div><button data-size="-1" aria-label="少し小さく"><svg viewBox="0 0 24 24"><path d="M5 12h14"/></svg></button><button data-size="1" aria-label="少し大きく"><svg viewBox="0 0 24 24"><path d="M5 12h14M12 5v14"/></svg></button></div>
   <div class="bar"><button id="toPick">選び直す</button><button id="keep">セットで保存</button><button class="main" id="toTear">決定</button></div>
 </section>
 <section class="screen" id="tear">
   <div class="top"><button class="toHome" hidden>一覧</button><button id="undo" aria-label="一つ戻す" disabled><svg viewBox="0 0 24 24"><path d="M8 4 3 9l5 5M3 9h11a6 6 0 0 1 0 12h-3"/></svg></button><button id="redo" aria-label="一つ進む" disabled><svg viewBox="0 0 24 24"><path d="m16 4 5 5-5 5M21 9H10a6 6 0 0 0 0 12h3"/></svg></button><button id="reset" disabled>最初に戻す</button></div>
   <div class="stage"><canvas id="cTear"></canvas><button class="whole">全体を見る</button><div id="dot"></div></div>
   <div class="tools"><div class="mode"><button id="mCut" aria-pressed="true">削る</button><button id="mAdd" aria-pressed="false">足す</button></div><input type="range" id="size" min="4" max="45" value="17" aria-label="太さ"><div class="mode"><button id="rip" aria-pressed="true" aria-label="破った跡">跡</button><button id="shade" aria-pressed="false">影</button></div></div>
-  <div class="bar"><button id="reAlign">合わせ直す</button><button class="main" id="save">画像を保存</button></div>
+  <div class="bar"><button id="reAlign">合わせ直す</button><div class="dots" role="group" aria-label="消す写真" hidden><button data-k="Top" aria-label="上の写真"><i></i></button><button data-k="Mid" aria-label="真ん中の写真"><i></i></button></div><button class="main" id="save">画像を保存</button></div>
 </section>
 <dialog id="ask">
   <img alt="" id="askPic">
@@ -93,9 +105,12 @@ button:disabled{opacity:.35}
 'use strict';
 const $ = id => document.getElementById(id);
 const MAX = 2048;                       // 仕上がりの長い辺（px）
-const pic = { Top: null, Bottom: null };
+const pic = { Top: null, Mid: null, Bottom: null };   // Mid は3枚重ねるときだけ
 let setId = null;                       // 開いているセットの番号（まだ保存していなければ null）
-let A = null;                           // 上の写真の置き方 z -> a*z+b（複素数。下の写真の座標）
+const put = { Top: null, Mid: null };   // 置き方 z -> a*z+b（複素数。いちばん下の写真の座標）
+let cur = 'Top';                        // いま動かす、または消す写真
+const NAME = { Top: '上の写真', Mid: '真ん中の写真' };
+const layers = () => pic.Mid ? ['Mid', 'Top'] : ['Top'];   // 下から順
 const mk = (w, h) => Object.assign(document.createElement('canvas'), { width: Math.round(w), height: Math.round(h) });
 
 function toast(t) {
@@ -127,18 +142,22 @@ function readPhoto(file) {
   });
 }
 function showPic(k) {
-  $('slot' + k).style.backgroundImage = `url(${pic[k].toDataURL('image/jpeg', .7)})`;
-  $('slot' + k).classList.add('has');
+  $('slot' + k).style.backgroundImage = pic[k] ? `url(${pic[k].toDataURL('image/jpeg', .7)})` : '';
+  $('slot' + k).classList.toggle('has', !!pic[k]);
   $('toAlign').disabled = !(pic.Top && pic.Bottom);
 }
-for (const k of ['Top', 'Bottom']) {
+function changed(k) {                   // 写真が変わったら、その置き方は最初から。別のセットになる
+  if (k === 'Bottom') put.Top = put.Mid = null; else put[k] = null;
+  setId = null; showPic(k);
+}
+$('offMid').onclick = e => { e.preventDefault(); pic.Mid = null; changed('Mid'); };
+for (const k of ['Top', 'Mid', 'Bottom']) {
   $('f' + k).addEventListener('change', async e => {
     const f = e.target.files[0]; e.target.value = '';
     if (!f) return;
     try {
       pic[k] = await readPhoto(f);
-      A = null; setId = null;           // 写真が変わったら置き方は最初から。別のセットになる
-      showPic(k);
+      changed(k);
     } catch { toast('この写真は開けませんでした'); }
   });
 }
@@ -150,19 +169,34 @@ const add = (p, q) => [p[0] + q[0], p[1] + q[1]];
 const div = (p, q) => { const d = q[0] ** 2 + q[1] ** 2; return [(p[0] * q[0] + p[1] * q[1]) / d, (p[1] * q[0] - p[0] * q[1]) / d]; };
 
 function openAlign() {
-  const t = pic.Top, b = pic.Bottom, c = $('cAlign');
+  const b = pic.Bottom, c = $('cAlign');
   c.width = b.width; c.height = b.height;
-  if (!A) {
-    const s = Math.max(b.width / t.width, b.height / t.height);
-    A = { a: [s, 0], b: [(b.width - t.width * s) / 2, (b.height - t.height * s) / 2] };
+  for (const k of layers()) if (!put[k]) {
+    const t = pic[k], s = Math.max(b.width / t.width, b.height / t.height);
+    put[k] = { a: [s, 0], b: [(b.width - t.width * s) / 2, (b.height - t.height * s) / 2] };
   }
-  setFinger(false); drawAlign(); show('align');
+  setFinger(false); setCur(layers()[0]); drawAlign(); show('align');   // 3枚なら真ん中、上の順に合わせる
 }
-function putTop(g) { g.transform(A.a[0], A.a[1], -A.a[1], A.a[0], A.b[0], A.b[1]); g.drawImage(pic.Top, 0, 0); }
+function setCur(k) {
+  cur = k;
+  for (const d of document.querySelectorAll('.dots')) d.hidden = !pic.Mid;
+  for (const b of document.querySelectorAll('.dots button')) b.setAttribute('aria-pressed', b.dataset.k === k);
+  $('toTear').textContent = k === 'Mid' ? '次へ' : '決定';
+  setHint();
+}
+for (const b of document.querySelectorAll('.dots button')) b.onclick = () => {
+  if (T?.live) return;
+  setCur(b.dataset.k); toast(NAME[cur]);
+  if ($('align').classList.contains('on')) drawAlign();
+};
+function putPic(g, k) { const { a, b } = put[k]; g.transform(a[0], a[1], -a[1], a[0], b[0], b[1]); g.drawImage(pic[k], 0, 0); }
 function drawAlign() {
   const g = $('cAlign').getContext('2d');
   g.globalAlpha = 1; g.drawImage(pic.Bottom, 0, 0);
-  g.save(); g.globalAlpha = .5; putTop(g); g.restore();
+  for (const k of layers()) {             // 動かす写真だけ透かす。それより上の写真は出さない
+    g.save(); g.globalAlpha = k === cur ? .5 : 1; putPic(g, k); g.restore();
+    if (k === cur) break;
+  }
 }
 const at = (c, e) => { const r = c.getBoundingClientRect(); return [(e.clientX - r.left) * c.width / r.width, (e.clientY - r.top) * c.height / r.height]; };
 let queued = false;
@@ -170,7 +204,29 @@ const soon = f => { if (!queued) { queued = true; requestAnimationFrame(() => { 
 let zooming = false;                    // 合わせる画面で、指が動かすのは写真か、画面か
 function setFinger(z) {
   zooming = z; $('mFit').setAttribute('aria-pressed', !z); $('mZoom').setAttribute('aria-pressed', z);
-  $('hint').innerHTML = z ? '2本指で拡大<br>1本指で見る場所を動かす' : '1本指で上の写真を動かす<br>2本指で大きさと傾き';
+  setHint();
+}
+function setHint() {
+  $('hint').innerHTML = zooming ? '2本指で拡大<br>1本指で見る場所を動かす' : `1本指で${cur === 'Mid' ? '真ん中' : '上の写真'}を動かす<br>2本指で大きさと傾き`;
+}
+/* 点 o を中心に、写真を r 倍（複素数。回転と拡大）する */
+function turn(r, o) {
+  const A = put[cur], a = mul(r, A.a), s = Math.hypot(...a) * pic[cur].width / pic.Bottom.width;
+  if (s > .1 && s < 20) put[cur] = { a, b: add(mul(r, sub(A.b, o)), o) };
+}
+/* 微調整。1回押すと 0.2度 か 0.4%。押し続けると続けて動く。中心は、いま見えている所の真ん中 */
+function nudge(b) {
+  const R = $('cAlign').parentElement.getBoundingClientRect();
+  const o = at($('cAlign'), { clientX: R.left + R.width / 2, clientY: R.top + R.height / 2 });
+  const w = (b.dataset.turn || 0) * .2 * Math.PI / 180, k = 1.004 ** (b.dataset.size || 0);
+  turn([k * Math.cos(w), k * Math.sin(w)], o); soon(drawAlign);
+}
+for (const b of document.querySelectorAll('.nudge>button')) {
+  let t;
+  const stop = () => clearTimeout(t), again = () => { nudge(b); t = setTimeout(again, 70); };
+  b.addEventListener('pointerdown', e => { if (e.button) return; stop(); b.setPointerCapture(e.pointerId); nudge(b); t = setTimeout(again, 400); });
+  for (const n of ['pointerup', 'pointercancel', 'lostpointercapture']) b.addEventListener(n, stop);
+  b.addEventListener('click', e => { if (!e.detail) nudge(b); });   // キーボードと読み上げから
 }
 $('mFit').onclick = () => setFinger(false);
 $('mZoom').onclick = () => setFinger(true);
@@ -187,13 +243,10 @@ setFinger(false);
     pts.set(e.pointerId, e);
     if (zooming) return moveView(st, old, e, other);
     const p = at(c, old), q = at(c, e);
-    if (!other) A.b = add(A.b, sub(q, p));
+    if (!other) put[cur] = { a: put[cur].a, b: add(put[cur].b, sub(q, p)) };
     else {
       const o = at(c, other), v = sub(p, o), w = sub(q, o);
-      if (Math.hypot(...v) > 1 && Math.hypot(...w) > 1) {
-        const r = div(w, v), a = mul(r, A.a), s = Math.hypot(...a) * pic.Top.width / c.width;
-        if (s > .1 && s < 20) { A.b = add(mul(r, sub(A.b, o)), o); A.a = a; }
-      }
+      if (Math.hypot(...v) > 1 && Math.hypot(...w) > 1) turn(div(w, v), o);
     }
     soon(drawAlign);
   });
@@ -235,20 +288,24 @@ for (const st of document.querySelectorAll('.stage')) {
 }
 document.addEventListener('gesturestart', e => e.preventDefault());
 
-/* 2枚が重なっている所に入る、いちばん大きい四角 */
+/* 全部が重なっている所に入る、いちばん大きい四角 */
 function overlap() {
-  const W = pic.Bottom.width, H = pic.Bottom.height, t = pic.Top;
-  const q = [[0, 0], [t.width, 0], [t.width, t.height], [0, t.height]].map(p => add(mul(A.a, p), A.b));
+  const W = pic.Bottom.width, H = pic.Bottom.height;
+  const quads = layers().map(k => { const t = pic[k]; return [[0, 0], [t.width, 0], [t.width, t.height], [0, t.height]].map(p => add(mul(put[k].a, p), put[k].b)); });
   const N = 240, lo = [], hi = [];
   for (let i = 0; i <= N; i++) {
-    const x = W * i / N; let a = Infinity, b = -Infinity;
-    for (let k = 0; k < 4; k++) {
-      const p = q[k], r = q[(k + 1) % 4];
-      if (x < Math.min(p[0], r[0]) - 1e-6 || x > Math.max(p[0], r[0]) + 1e-6) continue;
-      const ys = Math.abs(r[0] - p[0]) < 1e-6 ? [p[1], r[1]] : [p[1] + (r[1] - p[1]) * (x - p[0]) / (r[0] - p[0])];
-      for (const y of ys) { a = Math.min(a, y); b = Math.max(b, y); }
+    const x = W * i / N; let y0 = 0, y1 = H;
+    for (const q of quads) {
+      let a = Infinity, b = -Infinity;
+      for (let k = 0; k < 4; k++) {
+        const p = q[k], r = q[(k + 1) % 4];
+        if (x < Math.min(p[0], r[0]) - 1e-6 || x > Math.max(p[0], r[0]) + 1e-6) continue;
+        const ys = Math.abs(r[0] - p[0]) < 1e-6 ? [p[1], r[1]] : [p[1] + (r[1] - p[1]) * (x - p[0]) / (r[0] - p[0])];
+        for (const y of ys) { a = Math.min(a, y); b = Math.max(b, y); }
+      }
+      y0 = Math.max(y0, a); y1 = Math.min(y1, b);
     }
-    lo.push(Math.max(0, a)); hi.push(Math.min(H, b));
+    lo.push(y0); hi.push(y1);
   }
   let best = null, area = 0;
   for (let i = 0; i < N; i++) for (let j = i + 1; j <= N; j++) {
@@ -269,28 +326,32 @@ function noise(x, y) {                  // なめらかなでこぼこ -1..1
 }
 function openTear() {
   const r = overlap();
-  if (!r) return toast('2枚が重なるように合わせてください');
-  const w = Math.floor(r.w), h = Math.floor(r.h), base = mk(w, h), top = mk(w, h), paper = mk(w, h);
+  if (!r) return toast('写真が重なるように合わせてください');
+  const w = Math.floor(r.w), h = Math.floor(r.h), base = mk(w, h), paper = mk(w, h);
   base.getContext('2d').drawImage(pic.Bottom, -r.x, -r.y);
-  let g = top.getContext('2d'); g.translate(-r.x, -r.y); putTop(g);
-  g = paper.getContext('2d');           // 紙の切れ端の白。細かいざらつきを入れる
+  const g = paper.getContext('2d');           // 紙の切れ端の白。細かいざらつきを入れる
   const tile = mk(256, 256), tg = tile.getContext('2d'), d = tg.createImageData(256, 256);
   for (let i = 0; i < 65536; i++) { const v = 243 + grid[i] * 9; d.data.set([v, v - 1, v - 5, 255], i * 4); }
   tg.putImageData(d, 0, 0);
   g.fillStyle = g.createPattern(tile, 'repeat'); g.fillRect(0, 0, w, h);
-  T = { w, h, base, top0: top, paper0: paper, top: mk(w, h), paper: mk(w, h), strokes: [], hist: [[]], at: 0, live: false, u: 1,
-    fill: [paper.getContext('2d').createPattern(paper, 'no-repeat'), top.getContext('2d').createPattern(top, 'no-repeat')] };
+  T = { w, h, base, strokes: [], hist: [[]], at: 0, live: false, u: 1,
+    sheets: layers().map(k => {           // 下から順。1枚ごとに、紙の白と写真
+      const top = mk(w, h), c = top.getContext('2d');
+      c.translate(-r.x, -r.y); putPic(c, k);
+      return { k, top0: top, paper0: paper, top: mk(w, h), paper: mk(w, h), fill: [g.createPattern(paper, 'no-repeat'), c.createPattern(top, 'no-repeat')] };
+    }) };
+  setCur('Top');
   $('cTear').width = w; $('cTear').height = h;
   show('tear');
   T.u = w / $('cTear').getBoundingClientRect().width;   // 画面の1ptが何pxか
   go(0);
 }
 function rebuild() {
-  for (const k of ['top', 'paper']) {
-    const g = T[k].getContext('2d');
-    g.globalCompositeOperation = 'copy'; g.drawImage(T[k + '0'], 0, 0);
+  for (const S of T.sheets) for (const k of ['top', 'paper']) {
+    const g = S[k].getContext('2d');
+    g.globalCompositeOperation = 'copy'; g.drawImage(S[k + '0'], 0, 0);
   }
-  for (const s of T.strokes) for (const p of s.pts) punch(p, s.r, s.add);
+  for (const s of T.strokes) for (const p of s.pts) punch(p, s);
   paint(0, 0, T.w, T.h);
 }
 /* 履歴。hist は「その時点の跡の一覧」の並び、at は今の場所。最初に戻すのも1手なので、一つ戻せば取り消せる */
@@ -302,16 +363,17 @@ function go(n, redraw = true) {
   if (redraw) rebuild();
   $('undo').disabled = !n; $('redo').disabled = n === T.hist.length - 1; $('reset').disabled = !T.strokes.length;
 }
-/* add が true なら、破る代わりに元の紙を戻す */
-function punch([x, y], r, add) {
-  const n = 72, G = [T.paper.getContext('2d'), T.top.getContext('2d')];
+/* k の写真だけを破る。add が true なら、破る代わりに元の紙を戻す */
+function punch([x, y], { r, add, k: which }) {
+  const S = T.sheets.find(o => o.k === which), off = which === 'Mid' ? 37 : 0;   // 真ん中の縁は上と違う形にする
+  const n = 72, G = [S.paper.getContext('2d'), S.top.getContext('2d')];
   G.forEach((g, k) => {
     g.globalCompositeOperation = add ? 'source-over' : 'destination-out';
-    g.fillStyle = add ? T.fill[k] : '#000';
+    g.fillStyle = add ? S.fill[k] : '#000';
     g.beginPath();
     for (let i = 0; i < n; i++) {
       const c = Math.cos(i / n * 2 * Math.PI), s = Math.sin(i / n * 2 * Math.PI);
-      const ex = (x + c * r) / r, ey = (y + s * r) / r;   // 場所で決まるので、続けてなぞっても縁が揃う
+      const ex = (x + c * r) / r + off, ey = (y + s * r) / r + off;   // 場所で決まるので、続けてなぞっても縁が揃う
       let q = !torn ? r : r * (1 + .3 * noise(ex * .9, ey * .9) + .1 * noise(ex * 3.1, ey * 3.1) + .035 * noise(ex * 11, ey * 11) + .03 * noise(ex * 27, ey * 27));
       if (torn && (add ? !k : k)) q += r * Math.max(.035, .2 + .17 * (s * .8 - c * .6) + .26 * noise(ex * .8 + 90, ey * .8) + .05 * noise(ex * 8 + 40, ey * 8));   // 白い縁は片側に広く出す
       g.lineTo(x + c * q, y + s * q);
@@ -326,10 +388,12 @@ function paint(x0, y0, x1, y1) {
   if (i[2] <= 0 || i[3] <= 0) return;
   g.save(); g.beginPath(); g.rect(...i); g.clip();
   g.drawImage(T.base, ...i, ...i);
-  g.save();
-  if (shadow) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 7 * T.u; g.shadowOffsetY = 2.5 * T.u; }
-  g.drawImage(torn ? T.paper : T.top, ...o, ...o); g.restore();   // 跡なしなら白い紙は出さない
-  if (torn) g.drawImage(T.top, ...i, ...i);
+  for (const S of T.sheets) {
+    g.save();
+    if (shadow) { g.shadowColor = 'rgba(0,0,0,.55)'; g.shadowBlur = 7 * T.u; g.shadowOffsetY = 2.5 * T.u; }
+    g.drawImage(torn ? S.paper : S.top, ...o, ...o); g.restore();   // 跡なしなら白い紙は出さない
+    if (torn) g.drawImage(S.top, ...i, ...i);
+  }
   g.restore();
 }
 {
@@ -341,13 +405,13 @@ function paint(x0, y0, x1, y1) {
     paint(x0, y0, x1, y1);
   };
   const start = () => {                 // 太さは画面の上での太さ。拡大していれば、絵の上では細くなる
-    last = at(c, first); s = { r: $('size').value * T.u / view.z, add: adding, pts: [last], t: performance.now() };
-    T.strokes = [...T.strokes, s]; T.live = true; punch(last, s.r, s.add); mark(last, last);
+    last = at(c, first); s = { r: $('size').value * T.u / view.z, add: adding, k: cur, pts: [last], t: performance.now() };
+    T.strokes = [...T.strokes, s]; T.live = true; punch(last, s); mark(last, last);
   };
   const step = q => {
     const d = sub(q, last), L = Math.hypot(...d), n = Math.floor(L / (s.r * .18));
     if (!n) return;
-    for (let i = 1; i <= n; i++) { const p = [last[0] + d[0] * i / n, last[1] + d[1] * i / n]; s.pts.push(p); punch(p, s.r, s.add); }
+    for (let i = 1; i <= n; i++) { const p = [last[0] + d[0] * i / n, last[1] + d[1] * i / n]; s.pts.push(p); punch(p, s); }
     mark(last, q); last = q;
   };
   const finish = () => {
@@ -414,7 +478,7 @@ async function save() {
   Object.assign(document.createElement('a'), { href: url, download: 'yabuku.jpg' }).click();
 }
 
-/* ---- セット（2枚の写真と置き方）。この機器の中だけに残す ---- */
+/* ---- セット（写真と置き方）。この機器の中だけに残す ---- */
 const db = new Promise((ok, ng) => {
   const q = indexedDB.open('yabuku', 1);
   q.onupgradeneeded = () => q.result.createObjectStore('sets', { keyPath: 'id' });
@@ -426,22 +490,26 @@ async function store(mode, f) {
   return new Promise((ok, ng) => { tx.oncomplete = () => ok(q.result); tx.onerror = tx.onabort = () => ng(tx.error); });
 }
 const jpeg = c => new Promise((ok, ng) => c.toBlob(b => b ? ok(b) : ng(new Error('jpeg')), 'image/jpeg', .93));
-function thumb(r) {                     // 左上に上の写真、右下に下の写真
+function thumb(r) {                     // 左上から右下へ、上の写真から順に斜めに並べる
   const c = mk(252, 336), g = c.getContext('2d'), s = Math.max(252 / r.w, 336 / r.h);
   const view = f => { g.save(); g.translate(126, 168); g.scale(s, s); g.translate(-r.x - r.w / 2, -r.y - r.h / 2); f(); g.restore(); };
-  view(() => putTop(g));
-  g.save(); g.beginPath(); g.moveTo(252, 60); g.lineTo(252, 336); g.lineTo(0, 336); g.lineTo(0, 276); g.clip();
-  view(() => g.drawImage(pic.Bottom, 0, 0)); g.restore();
-  g.strokeStyle = '#f4f2ee'; g.lineWidth = 6; g.beginPath(); g.moveTo(252, 60); g.lineTo(0, 276); g.stroke();
+  view(() => putPic(g, 'Top'));
+  g.strokeStyle = '#f4f2ee'; g.lineWidth = 6;
+  for (const [k, y] of pic.Mid ? [['Mid', -24], ['Bottom', 144]] : [['Bottom', 60]]) {   // y は右端での切れ目の高さ
+    g.save(); g.beginPath(); g.moveTo(252, y); g.lineTo(252, 336); g.lineTo(0, 336); g.lineTo(0, y + 216); g.clip();
+    view(() => k === 'Mid' ? putPic(g, k) : g.drawImage(pic.Bottom, 0, 0)); g.restore();
+    g.beginPath(); g.moveTo(252, y); g.lineTo(0, y + 216); g.stroke();
+  }
   return c.toDataURL('image/jpeg', .8);
 }
 async function keep() {
   const r = overlap();
-  if (!r) return toast('2枚が重なるように合わせてください');
+  if (!r) return toast('写真が重なるように合わせてください');
   $('keep').disabled = true;
   try {
     const old = setId && await store('readonly', s => s.get(setId));   // 開いたセットなら置き方だけ更新
-    const one = { id: old ? old.id : Date.now(), top: old ? old.top : await jpeg(pic.Top), bottom: old ? old.bottom : await jpeg(pic.Bottom), A, thumb: thumb(r) };
+    const one = { id: old ? old.id : Date.now(), top: old ? old.top : await jpeg(pic.Top), bottom: old ? old.bottom : await jpeg(pic.Bottom), A: put.Top, thumb: thumb(r) };
+    if (pic.Mid) { one.mid = old ? old.mid : await jpeg(pic.Mid); one.M = put.Mid; }
     await store('readwrite', s => s.put(one));
     setId = one.id; toast('セットを保存しました'); await listSets();
   } catch { toast('セットを保存できませんでした'); }
@@ -450,9 +518,10 @@ async function keep() {
 async function openSet(id) {
   try {
     const one = await store('readonly', s => s.get(id));
-    const [t, b] = await Promise.all([readPhoto(one.top), readPhoto(one.bottom)]);
-    pic.Top = t; pic.Bottom = b; A = one.A; setId = id;
-    showPic('Top'); showPic('Bottom'); openTear();
+    const [t, b, m] = await Promise.all([readPhoto(one.top), readPhoto(one.bottom), one.mid ? readPhoto(one.mid) : null]);
+    pic.Top = t; pic.Bottom = b; pic.Mid = m; put.Top = one.A; put.Mid = one.M || null; setId = id;
+    for (const k in pic) showPic(k);
+    openTear();
   } catch { toast('このセットは開けませんでした'); }
 }
 async function listSets() {
@@ -483,9 +552,9 @@ function askRemove(one) {
 
 /* 何も選んでいない所から始める */
 function fresh() {
-  pic.Top = pic.Bottom = A = setId = null;
-  for (const k of ['Top', 'Bottom']) { $('slot' + k).style.backgroundImage = ''; $('slot' + k).classList.remove('has'); }
-  $('toAlign').disabled = true; show('pick');
+  pic.Top = pic.Mid = pic.Bottom = put.Top = put.Mid = setId = null;
+  for (const k in pic) showPic(k);
+  show('pick');
 }
 $('fresh').onclick = fresh;
 for (const b of document.querySelectorAll('.toHome')) b.onclick = () => show('home');
@@ -500,7 +569,7 @@ function layout() {
 addEventListener('resize', layout);
 $('toAlign').onclick = openAlign;
 $('toPick').onclick = () => show('pick');
-$('toTear').onclick = openTear;
+$('toTear').onclick = () => { if (cur === 'Mid') { setCur('Top'); drawAlign(); toast(NAME.Top); } else openTear(); };
 $('reAlign').onclick = openAlign;
 $('undo').onclick = () => { if (!T.live) go(T.at - 1); };
 $('redo').onclick = () => { if (!T.live) go(T.at + 1); };
